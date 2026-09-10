@@ -149,22 +149,37 @@ def price_list(cfg: dict) -> str:
     cur = biz.get("currency", "KSh")
     p = cfg["printing"]
     s = cfg["services"]
-    return (
-        f"*{biz['name']} prices*\n\n"
-        f"B&W  {cur} {p['mono']['tiers'][-1]['price']:g}/page\n"
-        f"  50+ pages  {cur} {p['mono']['tiers'][1]['price']:g}\n"
-        f"  200+ pages {cur} {p['mono']['tiers'][0]['price']:g}\n"
-        f"Double-sided {cur} {p['duplex']['price_per_sheet']:g}/sheet\n"
-        f"Colour {cur} {p['colour']['tiers'][-1]['price']:g}/page\n\n"
-        f"Spiral binding {cur} 80 - 220\n"
-        f"Lamination A4 {cur} {cfg['lamination']['A4']}\n\n"
-        f"CV {cur} {s['cv_1page']['price']}\n"
-        f"CV + cover letter {cur} {s['cv_bundle']['price']}\n"
-        f"Passport photos {cur} {s['passport_photos']['price']}\n\n"
-        f"Hostel delivery {cur} 50, free over {cur} {cfg['delivery']['free_above']}\n"
-        f"Open {biz['hours']}\n\n"
-        "*Just send your file and I will price it exactly.*"
-    )
+
+    lines = [
+        f"*{biz['name']} prices*\n",
+        f"B&W  {cur} {p['mono']['tiers'][-1]['price']:g}/page",
+        f"  50+ pages  {cur} {p['mono']['tiers'][1]['price']:g}",
+        f"  200+ pages {cur} {p['mono']['tiers'][0]['price']:g}",
+        f"Double-sided  {p['duplex']['discount_pct']}% off single-sided",
+        f"Colour {cur} {p['colour']['tiers'][-1]['price']:g}/page\n",
+        f"Spiral binding {cur} 80 - 220",
+        f"Lamination A4 {cur} {cfg['lamination']['A4']}\n",
+        f"CV {cur} {s['cv_1page']['price']}",
+        f"CV + cover letter {cur} {s['cv_bundle']['price']}",
+        f"Passport photos {cur} {s['passport_photos']['price']}\n",
+    ]
+
+    # Cyber cafe services
+    cyber_keys = ['kra_pin', 'kra_returns', 'ecitizen_passport', 'good_conduct',
+                  'driving_license', 'helb_application', 'kuccps_revision',
+                  'typing', 'scanning', 'formatting', 'proofreading']
+    cyber = [s[k] for k in cyber_keys if k in s]
+    if cyber:
+        lines.append("*Cyber services*")
+        for svc in cyber:
+            lines.append(f"  {svc['label']}  {cur} {svc['price']}")
+        lines.append("")
+
+    lines.append(f"Hostel delivery {cur} 50, free over {cur} {cfg['delivery']['free_above']}")
+    lines.append(f"Open {biz['hours']}\n")
+    lines.append("*Just send your file and I will price it exactly.*")
+
+    return "\n".join(lines)
 
 
 def welcome_message(cfg: dict) -> str:

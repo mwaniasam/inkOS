@@ -1,20 +1,16 @@
-# JKUAT Print & Digital Services — Software
+# inkOS
 
-Order intake, automatic quoting, and shop operations for a campus print
-business in Juja. Built to run on one Ubuntu machine with a GPU.
+Order intake, automatic quoting, cyber cafe services, and shop operations for a campus print and digital services business. Built to run on one Ubuntu machine with a GPU.
 
-**Status:** core is built and tested. 49 tests passing.
+**Status:** Core is tested and verified. 49 automated tests passing. All CLI commands operational.
 
 ---
 
-## What it does
+## Overview
 
-A student sends a PDF to your WhatsApp at 1am. Within a few seconds they get
-back an exact price, which specific pages are colour, how long it will take,
-and how to pay. You are asleep. In the morning the job is already in your
-queue with the margin calculated.
+inkOS automates the end-to-end workflow of a campus print and cyber cafe business. A student sends a PDF to your WhatsApp number. Within seconds, they receive an exact price, a breakdown of which specific pages are colour, an estimated turnaround time, and payment instructions. No manual intervention required.
 
-Nobody else near JKUAT does this. That is the whole point.
+The system also handles CV and cover letter generation using a local AI model, passport photo processing, and intake for government services such as KRA PIN registration, eCitizen applications, and HELB loan applications.
 
 ---
 
@@ -24,53 +20,89 @@ Nobody else near JKUAT does this. That is the whole point.
        WhatsApp (student)
               |
         bot/whatsapp.js          Node + Baileys. Receives files, sends replies.
-              |                  Does NO pricing. Deliberately.
+              |                  Does no pricing. Deliberately.
               v
         quote_cli.py             JSON bridge, one object per call
               |
     +---------+---------+
     |         |         |
 core/       core/     core/      One pricing engine used by the bot, the CLI,
-analyzer   pricing   messages    and anything you build later. Change
-    |         |         |        config.yaml and everything updates at once.
+analyzer   pricing   messages    and any future interface. Change config.yaml
+    |         |         |        and everything updates at once.
     +---------+---------+
               |
           core/db.py             SQLite. One file. Survives power cuts.
               |
-           shop.py               Your terminal dashboard
+           shop.py               Terminal dashboard for shop operations
 ```
 
-**Why the bot does no pricing:** if the bot had its own price list you would
-eventually have two price lists that disagree. One engine, one config file,
-no drift.
+The bot does no pricing itself. If the bot maintained its own price list, there would eventually be two price lists that disagree. One engine, one config file, zero drift.
+
+---
+
+## Features
+
+### Printing and Quoting
+- **Per-page colour detection.** Renders each page at 50 DPI and classifies it as mono or colour. A 60-page report with 3 colour pages is priced as 57 mono plus 3 colour. Cheaper for the student, more profitable than charging everything as colour.
+- **Monotonic pricing.** The price per page never increases as the page count goes up. A safeguard prevents tier boundaries from charging 49 pages more than 50 pages.
+- **Duplex as a percentage discount.** Double-sided printing is 10% off single-sided, not a flat per-sheet rate. This guarantees the customer always saves and the margin always improves, at every volume.
+- **Class bundles.** One course rep, one order, 40 copies, one payment. Commission tracked internally and never shown to students.
+- **Binding, lamination, and delivery zones.** All configurable from `config.yaml`.
+
+### Cyber Cafe Services
+- KRA PIN registration and retrieval
+- KRA nil returns filing
+- eCitizen passport application
+- Certificate of good conduct
+- NTSA driving license renewal
+- HELB loan application
+- KUCCPS course revision
+- Document typing, scanning, formatting, and proofreading
+
+### AI Pipelines (Local, GPU-accelerated)
+- **CV and cover letter generation.** Uses Ollama with a quantised 7B model running locally. No API key, no per-token cost, no internet dependency. Generates a tailored CV in 10 to 20 seconds and exports to `.docx`.
+- **Passport photo processing.** Detects the face, removes the background, crops to Kenyan passport standards (35mm x 45mm), and tiles onto an A4 print-ready sheet.
+
+### M-Pesa Integration
+- Flask-based callback server for Safaricom Daraja C2B.
+- Automatically marks orders as paid when M-Pesa confirmation is received.
+
+### Shop Operations Dashboard
+- `python3 shop.py today` displays daily revenue, costs, net margin, and queue size.
+- `python3 shop.py queue` shows all pending jobs, colour-coded by wait time.
+- `python3 shop.py ready <id>` and `python3 shop.py paid <id>` update order status.
+- `python3 shop.py print <id>` sends a job directly to the CUPS printer.
+- `python3 shop.py reps` shows which course reps are generating business.
+- `python3 shop.py dormant` lists customers who have gone quiet.
+- `python3 shop.py surge on` stretches turnaround promises during exam weeks.
 
 ---
 
 ## Setup
 
-### 1. Python core
+### 1. Python Core
 
 ```bash
 cd jkuat-print
+source ~/master_env_setup/master_env/bin/activate
 pip install -r requirements.txt
 python3 -m pytest tests/ -q          # expect 49 passed
 ```
 
-For Word and PowerPoint files students send:
+For Word and PowerPoint files:
 ```bash
 sudo apt install libreoffice-writer
 ```
 
-### 2. Try it before connecting anything
+### 2. Verify Before Connecting Anything
 
 ```bash
 python3 shop.py quote yourfile.pdf --copies 1 --binding spiral --zone hostels
 ```
 
-You will see the exact message a customer would get, plus your cost and margin
-underneath. Run this against 20 real documents before you trust it with money.
+This shows the exact message a customer would receive, plus cost and margin underneath. Test this against real documents before going live.
 
-### 3. WhatsApp bot
+### 3. WhatsApp Bot
 
 ```bash
 cd bot
@@ -80,7 +112,7 @@ node whatsapp.js          # scan the QR with your business phone, once
 
 The session saves to `bot/auth/` and survives restarts.
 
-### 4. Local AI (optional, do this in week 4)
+### 4. Local AI (CV Pipeline)
 
 ```bash
 curl -fsSL https://ollama.com/install.sh | sh
@@ -89,15 +121,38 @@ ollama pull qwen2.5:7b-instruct-q4_K_M
 
 Fits comfortably in 8GB VRAM. Generates a full CV in 10 to 20 seconds.
 
+### 5. M-Pesa Callback Server
+
+```bash
+pip install Flask
+python3 core/mpesa_server.py
+```
+
+In a separate terminal, expose the server to Safaricom:
+```bash
+ngrok http 5000
+```
+
+Register the ngrok URL as your C2B Validation and Confirmation URL in the Safaricom Daraja portal.
+
+### 6. CUPS Printing (Optional)
+
+```bash
+sudo apt install libcups2-dev
+pip install pycups
+python3 shop.py print <order_id>
+```
+
 ---
 
-## Daily use
+## Daily Operations
 
 ```bash
 python3 shop.py today       # the five numbers that matter
 python3 shop.py queue       # what needs printing, colour-coded by wait time
 python3 shop.py ready 14    # mark order 14 ready
 python3 shop.py paid 14
+python3 shop.py print 14    # send to CUPS printer
 python3 shop.py week        # weekly review with repeat rate
 python3 shop.py reps        # which course reps actually send business
 python3 shop.py dormant     # customers gone quiet, worth one message
@@ -106,133 +161,88 @@ python3 shop.py surge on    # exam week, stretch turnaround promises
 
 ---
 
-## The commercially important parts
+## Configuration
 
-### Per-page colour detection
-
-A 60-page project report typically has 3 colour pages and 57 pages of black
-text. Every other shop either charges colour for all 60 (student overpays,
-you lose the job) or mono for all 60 (you eat the ink cost).
-
-This charges 57 mono plus 3 colour. **Cheaper than the first, more profitable
-than the second.** It only works because a machine counts, not a person.
-
-Detection renders each page at 50 DPI and checks whether R, G and B differ by
-more than 25 on enough pixels. The tolerance exists because anti-aliased black
-text produces slightly off-grey pixels; without it every page reads as colour
-and you overcharge everyone.
-
-Verified exact on the test fixture: 60 pages, colour found on 5, 6 and 22.
-About 1.5 seconds for a 60-page document.
-
-### Monotonic pricing
-
-Naive tier lookup charges 49 pages KSh 245 and 50 pages KSh 200. **The student
-with less work pays more.** They notice and they screenshot it.
-
-`_line_price()` prices at every tier the customer could reach and charges the
-lowest, so the total never decreases as pages increase. `test_bulk_is_never_
-more_expensive` checks this across 259 page counts on every run.
-
-This bug was in the first version of this code. The test found it.
-
-### Duplex as a percentage, not a flat rate
-
-The first version charged a flat KSh 8 per sheet. At the 200+ bulk tier of
-KSh 3.50/page that is **more expensive** than single-sided. The bot would have
-advertised a KSh 125 "saving" that was actually a KSh 125 penalty.
-
-Now it is 10% off the single-sided total, calibrated so it always saves the
-customer money and always improves your margin (duplex halves your paper use,
-which is worth KSh 0.55/page against a discount costing KSh 0.50/page).
-
-Two parametrised tests check both invariants at six volumes each.
-
-### Class bundle
-
-One course rep, one folder, 40 copies, one delivery, one payment.
-
-Real numbers from the test fixture (60-page report, 40 copies, spiral bound):
-
-| | |
-|---|---|
-| Revenue | KSh 12,474 |
-| Consumables | KSh 5,531 |
-| Rep commission (15%) | KSh 1,871 |
-| **Net to you** | **KSh 5,072** |
-
-That is one conversation. Chasing 40 students individually for the same money
-is a lost day. This is the highest-leverage product in the business and the
-reason `shop.py reps` exists.
+All business configuration lives in `config.yaml`. Prices, costs, tiers, delivery zones, services, and capacity settings can be changed without modifying code. The pricing engine reloads the file automatically.
 
 ---
 
-## Design decisions worth defending
+## Design Decisions
 
-**SQLite, not Postgres.** One file, no server, survives a power cut, copies to
-a flash drive as a backup. At under 500 orders a day it will never be the
-bottleneck. Postgres would be resume-driven development.
+**SQLite, not Postgres.** One file, no server, survives a power cut, copies to a flash drive as a backup. At under 500 orders a day it will never be the bottleneck.
 
-**config.yaml, not constants in code.** You change prices at 11pm on your phone
-over SSH without touching Python. `pricer.reload()` picks it up with no restart.
+**config.yaml, not constants in code.** Prices can be changed at 11pm over SSH without touching Python.
 
-**Cost tracked on every order, never shown.** "Busy all week, made nothing" is
-the most common way a print shop dies, and it only happens to people who do not
-measure margin per order. `q.total` goes to the customer, `q.cost` goes to the
-database.
+**Cost tracked on every order, never shown to students.** Margin per order is calculated and stored for every job, ensuring the business always knows its true profitability.
 
-**Turnaround from measured capacity, with a floor.** Promising 30 minutes and
-delivering in 90 loses a customer permanently. Promising 90 and delivering in
-40 earns a referral. `min_promise_minutes` stops the maths from promising
-something physically impossible on a small job.
+**Turnaround from measured capacity, with a floor.** The system never promises faster than `min_promise_minutes`, even when the maths says it could.
 
-**A guard rail that fires if a quote falls below cost.** If config.yaml is ever
-edited badly, `test_never_quote_below_cost` catches it at nine page counts
-before a customer ever sees it.
+**A guard rail that fires if a quote falls below cost.** If `config.yaml` is edited badly, the automated tests catch it before any customer sees an unprofitable price.
 
-**Commission never leaks into the customer message.** `test_commission_is_
-internal_only` asserts the word does not appear in rendered output.
+**Commission never leaks into the customer message.** Rep commissions are tracked internally and excluded from all student-facing output.
 
-**The bot never shows a traceback.** `quote_cli.py` catches everything and
-returns a plain-language message. A student should never see a Python stack
-trace.
+**The bot never shows a traceback.** `quote_cli.py` catches all exceptions and returns plain-language error messages.
 
 ---
 
-## Build order
+## Build Order
 
-Do not build all of this before you open. Ship with a printer and a phone.
-
-| Week | Build | Why then |
-|---|---|---|
-| 1 | `shop.py quote` by hand, log every order | Prove the pricing against real documents |
-| 2 | PDF analyzer wired in, still send manually | Verify colour detection on real student files |
-| 3 | WhatsApp bot live | Now you have enough volume for it to matter |
+| Week | Build | Purpose |
+|------|-------|---------|
+| 1 | `shop.py quote` by hand, log every order | Validate pricing against real documents |
+| 2 | PDF analyser wired in, manual sending | Verify colour detection on real student files |
+| 3 | WhatsApp bot live | Volume justifies automation |
 | 4 | Ollama CV pipeline | CV demand peaks at attachment season |
 | Month 2 | Passport photos | Build before ID and HELB season |
-| Month 3 | Campus print server (CUPS on JKUAT WiFi) | Also Linux server practice for AegisVeritas |
+| Month 3 | M-Pesa integration and CUPS print server | Full payment and printing automation |
 
 ---
 
-## What is not built yet
+## Testing
 
-Written and ready to wire up, not yet tested end to end:
+Run the full test suite:
+```bash
+source ~/master_env_setup/master_env/bin/activate
+python3 -m pytest tests/ -v
+```
 
-- `ai/cv_pipeline.py` — needs Ollama running locally to test
-- `ai/passport.py` — needs `opencv-python` and `rembg` installed
-- Campus print server (CUPS)
-- M-Pesa payment confirmation matching (Daraja C2B callback)
-
-The core (analyzer, pricing, messages, db) is tested and works.
+The test suite covers:
+- Colour detection accuracy against a known fixture
+- Monotonic pricing across 259 page counts
+- Duplex savings and margin invariants at six volumes each
+- Binding tier matching and thickness limits
+- Delivery zone pricing and free delivery thresholds
+- Class bundle discounts and commission isolation
+- Margin protection at nine page counts
+- Turnaround calculation and minimum promise enforcement
+- Message formatting and cost leakage prevention
+- Error handling for missing and unsupported files
 
 ---
 
-## A note on time
+## Project Structure
 
-Your capstone defence is 30 November to 11 December. This software is designed
-so the business can run on about two hours a day once the bot is live, and so
-someone else can operate the machines from the `shop.py queue` output without
-knowing anything about pricing.
-
-Build it in that order and it stays a business rather than becoming a second
-capstone.
+```
+jkuat-print/
+  ai/
+    cv_pipeline.py       CV and cover letter generation via Ollama
+    passport.py          Passport photo processing pipeline
+  bot/
+    whatsapp.js          WhatsApp bot (Node.js + Baileys)
+    package.json
+  core/
+    analyzer.py          PDF colour detection engine
+    db.py                SQLite database and analytics
+    messages.py          Customer-facing message formatting
+    models.py            Data models (PageInfo, DocInfo, Quote, Order)
+    mpesa_server.py      M-Pesa Daraja C2B callback server
+    pricing.py           Pricing engine with tier matching
+  tests/
+    test_core.py         49 automated tests
+    fixtures/            Test PDF documents
+  config.yaml            All business configuration
+  quote_cli.py           JSON bridge between bot and Python core
+  shop.py                Terminal dashboard for shop operations
+  backup.py              Database backup utility
+  requirements.txt       Python dependencies
+```

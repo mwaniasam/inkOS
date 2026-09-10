@@ -152,10 +152,10 @@ async function handle(sock, msg, jid, phone, s) {
           image: { url: path.join(ROOT, result.file) },
           caption: result.message
         });
-        s.flow = null;
       } else {
-        await sock.sendMessage(jid, { text: result.error || result.message || 'Error processing passport photo.' });
+        await sock.sendMessage(jid, { text: result.error || result.message || 'Error processing passport photo. Please try again or send CANCEL.' });
       }
+      s.flow = null;
       return;
     }
 
@@ -185,10 +185,10 @@ async function handle(sock, msg, jid, phone, s) {
               mimetype: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
               caption: result.message
           });
-          s.flow = null;
       } else {
           await sock.sendMessage(jid, { text: result.message || 'Error generating CV.' });
       }
+      s.flow = null;
       return;
   }
 

@@ -83,7 +83,7 @@ def main() -> None:
         })
 
     # ------------------------------------------------------------------
-    if a.command == "confirm":
+    elif a.command == "confirm":
         db = Database()
         order = Order(
             customer_phone=a.phone, customer_name=a.name, filename=a.filename,
@@ -104,7 +104,7 @@ def main() -> None:
              "message": confirmation_message(oid, q, cfg)})
 
     # ------------------------------------------------------------------
-    if a.command == "status":
+    elif a.command == "status":
         db = Database()
         orders = db.customer_orders(a.phone, limit=3)
         if not orders:
@@ -118,13 +118,13 @@ def main() -> None:
         out({"ok": True, "message": "\n".join(lines)})
 
     # ------------------------------------------------------------------
-    if a.command == "prices":
+    elif a.command == "prices":
         out({"ok": True, "message": price_list(cfg)})
 
-    if a.command == "welcome":
+    elif a.command == "welcome":
         out({"ok": True, "message": welcome_message(cfg)})
 
-    if a.command == "cv_intake":
+    elif a.command == "cv_intake":
         from ai.cv_pipeline import Intake
         s = cfg["services"]
         msg = (
@@ -138,24 +138,25 @@ def main() -> None:
         )
         out({"ok": True, "message": msg})
 
-    if a.command == "passport_help":
+    elif a.command == "passport_help":
         from ai.passport import guidance_message
         out({"ok": True, "message": guidance_message()})
 
-    if a.command == "passport_process":
+    elif a.command == "passport_process":
         from ai.passport import process
+        Path("data/passports").mkdir(parents=True, exist_ok=True)
         res = process(a.path, f"data/passports/{a.name or a.phone}_{int(time.time())}.jpg", count=6)
         if not res.get("ok"):
-            out(res)
-        out({
-            "ok": True, 
-            "message": f"Here is your passport sheet ready for printing. Total cost: KSh {cfg['services']['passport_photos']['price']}",
-            "file": res["path"]
-        })
+            out({"ok": False, "message": res.get("error", "Could not process that photo.")})
+        else:
+            out({
+                "ok": True,
+                "message": f"Here is your passport sheet ready for printing. Total cost: KSh {cfg['services']['passport_photos']['price']}",
+                "file": res["path"]
+            })
 
-    if a.command == "cv_generate":
+    elif a.command == "cv_generate":
         from ai.cv_pipeline import Intake, generate_cv, to_docx
-        # We expect the text to be passed in --name or a dedicated arg, let's use --filename as a text carrier for now
         i = Intake(phone=a.phone, name=a.name)
         lines = [x.strip() for x in a.filename.split('\n')]
         for line in lines:
@@ -165,30 +166,36 @@ def main() -> None:
             elif line.startswith("4."): i.target_role = line[2:].strip()
             elif line.startswith("5."): i.skills = [line[2:].strip()]
             elif line.startswith("6."): i.experience = [line[2:].strip()]
-        
+
         try:
             cv_text = generate_cv(i, pages=1)
             path = f"data/cv/{a.phone}_{int(time.time())}.docx"
-            Path("data/cv").mkdir(exist_ok=True)
+            Path("data/cv").mkdir(parents=True, exist_ok=True)
             to_docx(cv_text, path, name=i.name)
             out({
-                "ok": True, 
+                "ok": True,
                 "message": f"Your CV is ready! Please review it. Cost: KSh {cfg['services']['cv_1page']['price']}",
                 "file": path
             })
         except Exception as e:
             out({"ok": False, "message": "Failed to generate CV. Is Ollama running? Error: " + str(e)})
 
-    if a.command == "cyber_intake":
+    elif a.command == "cyber_intake":
         s = cfg["services"]
+        cyber_keys = [
+            'kra_pin', 'kra_returns', 'ecitizen_passport', 'good_conduct',
+            'driving_license', 'helb_application', 'kuccps_revision',
+            'typing', 'scanning', 'formatting', 'proofreading',
+        ]
         msg = "*Cyber Cafe Services*\n\n"
-        for k, v in s.items():
-            if k not in ["cv_1page", "cv_2page", "cv_update", "cover_letter", "cv_bundle", "attachment_pack", "linkedin", "passport_photos"]:
-                msg += f"• {v['label']} - KSh {v['price']}\n"
+        for k in cyber_keys:
+            if k in s:
+                msg += f"\u2022 {s[k]['label']} - KSh {s[k]['price']}\n"
         msg += "\nReply with the service you need and attach any required documents (like ID front and back)."
         out({"ok": True, "message": msg})
 
-    out({"ok": False, "message": f"Unknown command: {a.command}"})
+    else:
+        out({"ok": False, "message": f"Unknown command: {a.command}"})
 
 
 if __name__ == "__main__":
