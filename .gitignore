@@ -1,0 +1,8 @@
+data/orders.db
+data/incoming/
+bot/auth/
+bot/node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+outputs/

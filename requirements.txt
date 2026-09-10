@@ -1,0 +1,13 @@
+# Core - required
+pymupdf>=1.24        # PDF parsing and per-page colour detection
+PyYAML>=6.0          # config.yaml
+python-docx>=1.1     # CV export to Word
+
+# AI pipelines - optional, install when you build those features
+opencv-python>=4.9   # passport photo face detection and cropping
+Pillow>=10.0         # image handling
+rembg>=2.0           # background removal (passport photos)
+onnxruntime-gpu      # runs rembg on your RTX 5060. Use onnxruntime on CPU.
+
+# Dev
+pytest>=8.0

@@ -1,0 +1,136 @@
+# JKUAT Print & Digital Services - business configuration
+# Everything you might change on a normal day lives here, not in code.
+# Edit this file, restart the bot, prices update everywhere.
+
+business:
+  name: "PrintHub Juja"
+  phone: "0700000000"
+  till: null                 # set once Safaricom approves your Till
+  pochi: "0700000000"
+  hours: "7:00am - 11:00pm daily"
+  currency: "KSh"
+
+# ---------------------------------------------------------------
+# PRINTING
+# Tiers are matched top-down on total page count. First match wins.
+# ---------------------------------------------------------------
+printing:
+  mono:
+    tiers:
+      - {min_pages: 200, price: 3.50, label: "bulk 200+"}
+      - {min_pages: 50,  price: 4.00, label: "bulk 50+"}
+      - {min_pages: 1,   price: 5.00, label: "standard"}
+  colour:
+    tiers:
+      - {min_pages: 30, price: 9.00,  label: "bulk 30+"}
+      - {min_pages: 1,  price: 10.00, label: "standard"}
+  duplex:
+    # Priced as a discount off the single-sided total, NOT a flat per-sheet
+    # rate. A flat rate breaks at the bulk tiers: at KSh 3.50/page a flat
+    # KSh 8/sheet is more expensive than single-sided, so you would be
+    # promising a "saving" that is actually a penalty.
+    #
+    # A percentage always saves the customer money, and always improves your
+    # margin, because duplex halves your paper use and paper is your second
+    # biggest consumable. Win-win at every volume, which is the only kind of
+    # discount worth offering.
+    #
+    # 10% is calibrated, not guessed. Duplex saves you one sheet of paper per
+    # two pages, worth KSh 0.55/page. At the standard KSh 5/page rate a 10%
+    # discount costs you KSh 0.50/page. The margin improves by KSh 0.05/page
+    # at the worst case (small job, standard rate) and much more at bulk
+    # rates. Raise this above 10 and small jobs start losing money, which is
+    # what test_duplex_also_improves_your_margin[20] catches.
+    enabled: true
+    discount_pct: 10
+    min_pages: 20            # only offer duplex above this, below it is fiddly
+
+# ---------------------------------------------------------------
+# TRUE COST - used for margin reporting, never shown to customers
+# ---------------------------------------------------------------
+costs:
+  paper_per_sheet: 1.10
+  toner_per_mono_page: 0.96
+  ink_per_colour_page: 2.50
+  coil_per_binding: 10.00
+  pouch_per_lamination: 12.00
+  electricity_per_order: 2.00
+
+# ---------------------------------------------------------------
+# BINDING - matched top-down on page count
+# ---------------------------------------------------------------
+binding:
+  spiral:
+    tiers:
+      - {max_pages: 50,  price: 80}
+      - {max_pages: 150, price: 120}
+      - {max_pages: 300, price: 150}
+      - {max_pages: 600, price: 220}
+  thermal:
+    tiers:
+      - {max_pages: 100, price: 250}
+      - {max_pages: 400, price: 350}
+
+lamination:
+  A4: 80
+  A3: 120
+
+# ---------------------------------------------------------------
+# FLAT-RATE SERVICES
+# ---------------------------------------------------------------
+services:
+  cv_1page:          {price: 400,  label: "CV (1 page)",              minutes: 25}
+  cv_2page:          {price: 700,  label: "CV (2 pages)",             minutes: 40}
+  cv_update:         {price: 250,  label: "CV update",                minutes: 15}
+  cover_letter:      {price: 350,  label: "Cover letter",             minutes: 20}
+  cv_bundle:         {price: 900,  label: "CV + cover letter",        minutes: 50}
+  attachment_pack:   {price: 1200, label: "Attachment application pack", minutes: 75}
+  linkedin:          {price: 600,  label: "LinkedIn profile setup",   minutes: 40}
+  formatting:        {price: 300,  label: "Document formatting",      minutes: 20}
+  proofreading:      {price: 150,  label: "Proofreading (per 10 pages)", minutes: 20}
+  typing:            {price: 40,   label: "Typing (per page)",        minutes: 8}
+  scanning:          {price: 20,   label: "Scan to email (per page)", minutes: 2}
+  passport_photos:   {price: 250,  label: "Passport photos (set of 6)", minutes: 5}
+  
+  # Kenyan Cyber Cafe Services
+  kra_pin:           {price: 150,  label: "KRA PIN Registration/Retrieval", minutes: 15}
+  kra_returns:       {price: 300,  label: "KRA Nil Returns Filing",         minutes: 10}
+  ecitizen_passport: {price: 500,  label: "eCitizen Passport Application",  minutes: 30}
+  good_conduct:      {price: 300,  label: "Certificate of Good Conduct",    minutes: 20}
+  driving_license:   {price: 300,  label: "NTSA Driving License Renewal",   minutes: 15}
+  helb_application:  {price: 400,  label: "HELB Loan Application",          minutes: 40}
+  kuccps_revision:   {price: 500,  label: "KUCCPS Course Revision",         minutes: 45}
+# ---------------------------------------------------------------
+# DELIVERY
+# ---------------------------------------------------------------
+delivery:
+  free_above: 500
+  zones:
+    hostels:  {price: 50,  label: "JKUAT hostels"}
+    juja:     {price: 100, label: "Juja estates"}
+    gachororo: {price: 100, label: "Gachororo"}
+    collect:  {price: 0,   label: "Self collection"}
+
+# ---------------------------------------------------------------
+# CLASS BUNDLE - the highest-leverage product. One rep, one order.
+# ---------------------------------------------------------------
+class_bundle:
+  min_copies: 15
+  extra_discount_pct: 10     # on top of bulk tier
+  rep_commission_pct: 15
+
+# ---------------------------------------------------------------
+# CAPACITY - drives honest turnaround promises
+# ---------------------------------------------------------------
+capacity:
+  laser_ppm: 28              # measured pages per minute, be honest
+  inkjet_colour_ppm: 5
+  binding_minutes_each: 3
+  setup_minutes: 4
+  # Never promise faster than this even if maths says you can
+  min_promise_minutes: 20
+
+surge:
+  # During CAT/exam weeks turnaround stretches. Set true and promises adjust.
+  active: false
+  multiplier: 2.0
