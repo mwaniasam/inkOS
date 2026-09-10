@@ -30,6 +30,7 @@ const P = require('pino');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
+const qrcode = require('qrcode-terminal');
 
 const ROOT = path.resolve(__dirname, '..');
 const INCOMING = path.join(ROOT, 'data', 'incoming');
@@ -75,13 +76,16 @@ async function start() {
   const sock = makeWASocket({
     auth: state,
     logger: P({ level: 'silent' }),
-    printQRInTerminal: true,
+    printQRInTerminal: false,
     markOnlineOnConnect: false, // stay invisible, do not show "online" all night
   });
 
   sock.ev.on('creds.update', saveCreds);
 
-  sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      qrcode.generate(qr, { small: true });
+    }
     if (connection === 'close') {
       const code = new Boom(lastDisconnect?.error)?.output?.statusCode;
       const retry = code !== DisconnectReason.loggedOut;
