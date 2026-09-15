@@ -9,8 +9,9 @@ Pillow>=10.0         # image handling
 rembg>=2.0           # background removal (passport photos)
 onnxruntime-gpu      # runs rembg on your RTX 5060. Use onnxruntime on CPU.
 
-# M-Pesa and CUPS - optional, install when you build those features
-Flask>=3.0           # M-Pesa Daraja C2B callback server
+# M-Pesa, CUPS, and Web CRM - optional, install when you build those features
+Flask>=3.0           # Web CRM dashboard and M-Pesa Daraja C2B callback server
+requests>=2.31       # Outbound WhatsApp notifications via Node.js API
 # pycups>=2.0        # CUPS printing (requires: sudo apt install libcups2-dev)
 
 # Dev

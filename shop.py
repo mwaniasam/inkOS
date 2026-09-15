@@ -30,6 +30,7 @@ from core.db import Database
 from core.messages import quote_message
 from core.models import OrderStatus
 from core.pricing import Pricer
+from core.notifier import notify_customer
 
 G, Y, R, B, DIM, END = "\033[92m", "\033[93m", "\033[91m", "\033[94m", "\033[2m", "\033[0m"
 
@@ -266,6 +267,14 @@ def main() -> None:
     }
     if a.cmd in status_map:
         db.set_status(a.order_id, status_map[a.cmd])
+        order = db.get_order(a.order_id)
+        phone = order["customer_phone"] if order else None
+        
+        if phone and a.cmd == "delivered":
+            notify_customer(phone, f"Your order #{a.order_id} has been delivered. Thank you for using inklessHQ!")
+        elif phone and a.cmd == "ready":
+            notify_customer(phone, f"Your order #{a.order_id} is ready for collection.")
+        
         print(f"{G}Order #{a.order_id} -> {status_map[a.cmd].value}{END}")
         return
 

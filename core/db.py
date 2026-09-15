@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Iterator, Optional
+import re
 
 from .models import Order, OrderStatus
 
@@ -90,11 +91,14 @@ class Database:
     def _init_schema(self) -> None:
         with self.conn() as c:
             c.executescript(SCHEMA)
+            c.execute("PRAGMA journal_mode=WAL")
 
     # ------------------------------------------------------------------
     # Orders
     # ------------------------------------------------------------------
     def add_order(self, order: Order) -> int:
+        # Sanitize the filename to prevent path traversal
+        safe_name = re.sub(r'[^\w.\-]', '_', Path(order.filename).name) if order.filename else ''
         with self.conn() as c:
             cur = c.execute(
                 """INSERT INTO orders
@@ -102,7 +106,7 @@ class Database:
                     pages, description, revenue, cost, status, payment_method, created_at, lat, lng)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (order.customer_phone, order.customer_name, order.course,
-                 order.rep_referral, order.filename, order.pages, order.description,
+                 order.rep_referral, safe_name, order.pages, order.description,
                  order.revenue, order.cost, order.status.value,
                  order.payment_method, order.created_at, order.lat, order.lng),
             )

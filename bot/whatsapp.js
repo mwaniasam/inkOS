@@ -85,6 +85,8 @@ async function start() {
 
   sock.ev.on('creds.update', saveCreds);
 
+  let apiStarted = false;
+
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
     if (qr) {
       qrcode.generate(qr, { small: true });
@@ -97,23 +99,25 @@ async function start() {
     } else if (connection === 'open') {
       console.log('Bot online. Ready for orders.');
       
-      // Setup local API for outbound notifications
-      const app = express();
-      app.use(cors());
-      app.use(bodyParser.json());
-      
-      app.post('/api/send', async (req, res) => {
-        const { phone, text } = req.body;
-        if (!phone || !text) return res.status(400).json({ error: 'Missing phone or text' });
-        try {
-          await sock.sendMessage(`${phone}@s.whatsapp.net`, { text });
-          res.json({ ok: true });
-        } catch (e) {
-          res.status(500).json({ error: e.message });
-        }
-      });
-      
-      app.listen(3000, () => console.log('Outbound API listening on port 3000'));
+      if (!apiStarted) {
+        apiStarted = true;
+        const app = express();
+        app.use(cors());
+        app.use(bodyParser.json());
+        
+        app.post('/api/send', async (req, res) => {
+          const { phone, text } = req.body;
+          if (!phone || !text) return res.status(400).json({ error: 'Missing phone or text' });
+          try {
+            await sock.sendMessage(`${phone}@s.whatsapp.net`, { text });
+            res.json({ ok: true });
+          } catch (e) {
+            res.status(500).json({ error: e.message });
+          }
+        });
+        
+        app.listen(3000, () => console.log('Outbound API listening on port 3000'));
+      }
     }
   });
 

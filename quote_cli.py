@@ -28,6 +28,12 @@ from core.messages import (
 )
 from core.models import Order, OrderStatus
 from core.pricing import Pricer
+import re
+
+
+def _safe(name: str) -> str:
+    """Strip path traversal characters from user-supplied names."""
+    return re.sub(r'[^\w.\-]', '_', name) if name else 'anonymous'
 
 
 def out(obj: dict) -> None:
@@ -151,7 +157,8 @@ def main() -> None:
     elif a.command == "passport_process":
         from ai.passport import process
         Path("data/passports").mkdir(parents=True, exist_ok=True)
-        res = process(a.path, f"data/passports/{a.name or a.phone}_{int(time.time())}.jpg", count=6)
+        safe_name = _safe(a.name or a.phone)
+        res = process(a.path, f"data/passports/{safe_name}_{int(time.time())}.jpg", count=6)
         if not res.get("ok"):
             out({"ok": False, "message": res.get("error", "Could not process that photo.")})
         else:
@@ -175,7 +182,7 @@ def main() -> None:
 
         try:
             cv_text = generate_cv(i, pages=1)
-            path = f"data/cv/{a.phone}_{int(time.time())}.docx"
+            path = f"data/cv/{_safe(a.phone)}_{int(time.time())}.docx"
             Path("data/cv").mkdir(parents=True, exist_ok=True)
             to_docx(cv_text, path, name=i.name)
             out({
@@ -206,9 +213,13 @@ def main() -> None:
         if not orders:
             out({"ok": False, "message": "You have no active orders to attach this location to. Send a document to start an order!"})
         
-        oid = orders[0]["id"]
+        order = orders[0]
+        if order["status"] in ("delivered", "paid", "cancelled"):
+            out({"ok": False, "message": "Your last order is already completed. Send a new document to start a fresh order!"})
+        
+        oid = order["id"]
         db.update_location(oid, a.lat, a.lng)
-        out({"ok": True, "message": "📍 Location received! Our rider will use this exact spot for your delivery."})
+        out({"ok": True, "message": "Location received. Our rider will use this exact spot for your delivery."})
 
     else:
         out({"ok": False, "message": f"Unknown command: {a.command}"})

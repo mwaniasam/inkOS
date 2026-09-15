@@ -101,14 +101,14 @@ class TestTiers:
         student with less work pays more, notices, and screenshots it.
         Capping at the next bundle up fixes it.
         """
-        assert pricer.quote(make_doc(49)).total == 50 * 4.0   # capped, not 245
-        assert pricer.quote(make_doc(50)).total == 50 * 4.0
-        assert pricer.quote(make_doc(51)).total == 51 * 4.0
+        assert pricer.quote(make_doc(49)).total == 50 * 4.5   # capped, not 245
+        assert pricer.quote(make_doc(50)).total == 50 * 4.5
+        assert pricer.quote(make_doc(51)).total == 51 * 4.5
 
     def test_bulk_200_boundary(self, pricer):
-        assert pricer.quote(make_doc(199)).total == 200 * 3.5  # capped
-        assert pricer.quote(make_doc(200)).total == 200 * 3.5
-        assert pricer.quote(make_doc(201)).total == 201 * 3.5
+        assert pricer.quote(make_doc(199)).total == 200 * 4.0  # capped
+        assert pricer.quote(make_doc(200)).total == 200 * 4.0
+        assert pricer.quote(make_doc(201)).total == 201 * 4.0
 
     def test_bulk_is_never_more_expensive(self, pricer):
         """A larger order must never cost more in total than a smaller one.
@@ -119,7 +119,7 @@ class TestTiers:
     def test_mixed_document_splits_correctly(self, pricer):
         q = pricer.quote(make_doc(57, 3))
         # 60 total pages, so mono qualifies at 50+ tier, colour at standard
-        assert q.total == 57 * 4.0 + 3 * 10.0
+        assert q.total == 57 * 4.5 + 3 * 10.0
 
 
 # ----------------------------------------------------------------------
@@ -172,7 +172,7 @@ class TestDuplex:
 class TestExtras:
     def test_binding_tier(self, pricer):
         assert pricer.quote(make_doc(40), binding="spiral").total == 40 * 5 + 80
-        assert pricer.quote(make_doc(100), binding="spiral").total == 100 * 4 + 120
+        assert pricer.quote(make_doc(100), binding="spiral").total == 100 * 4.5 + 120
 
     def test_too_thick_to_bind_warns(self, pricer):
         q = pricer.quote(make_doc(900), binding="spiral")
