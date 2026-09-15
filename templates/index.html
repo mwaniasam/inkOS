@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>inkOS Premium MIS</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --success: #10b981;
+            --warning: #f59e0b;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: var(--panel-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .stat-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 0.9em;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        .stat-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            color: var(--accent);
+        }
+        .chart-container {
+            background: var(--panel-bg);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            height: 300px;
+        }
+        .kanban {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+        .column {
+            background: var(--panel-bg);
+            border-radius: 12px;
+            padding: 15px;
+            min-height: 400px;
+        }
+        .column h2 {
+            font-size: 1.1em;
+            text-align: center;
+            margin-top: 0;
+            color: var(--text-muted);
+            border-bottom: 1px solid #334155;
+            padding-bottom: 10px;
+        }
+        .order-card {
+            background: #273548;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid var(--accent);
+        }
+        .order-card.ready { border-left-color: var(--success); }
+        .order-card.printing { border-left-color: var(--warning); }
+        
+        .order-title { font-weight: bold; margin-bottom: 5px; }
+        .order-meta { font-size: 0.85em; color: var(--text-muted); margin-bottom: 10px;}
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85em;
+            width: 100%;
+        }
+        .btn:hover { background: #2563eb; }
+        .btn-success { background: var(--success); }
+        .btn-success:hover { background: #059669; }
+        .location-link {
+            display: inline-block;
+            margin-top: 8px;
+            font-size: 0.8em;
+            color: #60a5fa;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>inkOS Operations</h1>
+        <div>Premium MIS Dashboard</div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>Today's Revenue</h3>
+            <div class="value" id="today-rev">KSh 0</div>
+        </div>
+        <div class="stat-card">
+            <h3>Total Orders</h3>
+            <div class="value" id="total-orders">0</div>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="revenueChart"></canvas>
+    </div>
+
+    <div class="kanban">
+        <div class="column" id="col-confirmed"><h2>Confirmed</h2></div>
+        <div class="column" id="col-printing"><h2>Printing</h2></div>
+        <div class="column" id="col-out_for_delivery"><h2>Out for Delivery</h2></div>
+        <div class="column" id="col-delivered"><h2>Delivered</h2></div>
+    </div>
+
+    <script>
+        let chartInstance = null;
+
+        async function fetchStats() {
+            const res = await fetch('/api/stats');
+            const data = await res.json();
+            document.getElementById('today-rev').innerText = `KSh ${data.today_revenue.toLocaleString()}`;
+            document.getElementById('total-orders').innerText = data.total_orders;
+
+            const ctx = document.getElementById('revenueChart').getContext('2d');
+            const labels = data.trend.map(d => d.date);
+            const values = data.trend.map(d => d.revenue);
+
+            if (chartInstance) chartInstance.destroy();
+            
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Daily Revenue (KSh)',
+                        data: values,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#334155' } },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: { legend: { labels: { color: '#f8fafc' } } }
+                }
+            });
+        }
+
+        async function fetchOrders() {
+            const res = await fetch('/api/orders');
+            const orders = await res.json();
+            
+            // Clear columns
+            ['confirmed', 'printing', 'out_for_delivery', 'delivered'].forEach(status => {
+                const el = document.getElementById(`col-${status}`);
+                if (el) el.innerHTML = `<h2>${status.replace(/_/g, ' ').toUpperCase()}</h2>`;
+            });
+
+            orders.forEach(o => {
+                // If it's ready, we show it in confirmed/printing depending on flow, let's just group confirmed/ready in 'confirmed'
+                let colId = `col-${o.status}`;
+                if (o.status === 'ready') colId = 'col-confirmed';
+                if (o.status === 'quoted') return; // ignore unpaid quotes
+
+                const col = document.getElementById(colId);
+                if (!col) return;
+
+                let actionBtn = '';
+                if (o.status === 'confirmed' || o.status === 'ready') {
+                    actionBtn = `<button class="btn" onclick="updateStatus(${o.id}, 'printing')">Start Printing</button>
+                                 <button class="btn btn-success" style="margin-top:5px" onclick="updateStatus(${o.id}, 'out_for_delivery')">Dispatch Rider</button>`;
+                } else if (o.status === 'printing') {
+                    actionBtn = `<button class="btn btn-success" onclick="updateStatus(${o.id}, 'out_for_delivery')">Dispatch Rider</button>`;
+                } else if (o.status === 'out_for_delivery') {
+                    actionBtn = `<button class="btn btn-success" onclick="updateStatus(${o.id}, 'delivered')">Mark Delivered</button>`;
+                }
+
+                let locHtml = '';
+                if (o.lat && o.lng) {
+                    locHtml = `<a class="location-link" href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank">📍 View Dropped Pin</a>`;
+                }
+
+                col.innerHTML += `
+                    <div class="order-card ${o.status}">
+                        <div class="order-title">#${o.id} - ${o.customer_name || o.customer_phone}</div>
+                        <div class="order-meta">${o.filename}<br>${o.pages} pages | KSh ${o.revenue}</div>
+                        ${actionBtn}
+                        ${locHtml}
+                    </div>
+                `;
+            });
+        }
+
+        async function updateStatus(id, status) {
+            await fetch(`/api/orders/${id}/status`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({status})
+            });
+            fetchOrders();
+        }
+
+        // Init
+        fetchStats();
+        fetchOrders();
+        setInterval(fetchOrders, 5000); // Poll for new orders
+    </script>
+</body>
+</html>

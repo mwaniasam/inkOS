@@ -51,6 +51,8 @@ def main() -> None:
     ap.add_argument("--revenue", type=float, default=0.0)
     ap.add_argument("--cost", type=float, default=0.0)
     ap.add_argument("--rep", default="")
+    ap.add_argument("--lat", type=float, default=None)
+    ap.add_argument("--lng", type=float, default=None)
     a = ap.parse_args()
 
     pricer = Pricer()
@@ -68,10 +70,14 @@ def main() -> None:
             q = pricer.quote(doc, copies=a.copies, duplex=a.duplex,
                              binding=a.binding or None, delivery_zone=a.zone,
                              force_mono=a.mono)
+                             
+        msg = quote_message(q, cfg, a.name)
+        if a.zone != "collect":
+            msg += "\n\n⚠️ *Delivery Note*: Without a precise WhatsApp location pin, deliveries to this zone may be delayed. Please share your exact location via WhatsApp for faster delivery!"
 
         out({
             "ok": q.total > 0,
-            "message": quote_message(q, cfg, a.name),
+            "message": msg,
             "total": q.total,
             "cost": q.cost,
             "margin": round(q.margin, 2),
@@ -193,6 +199,16 @@ def main() -> None:
                 msg += f"\u2022 {s[k]['label']} - KSh {s[k]['price']}\n"
         msg += "\nReply with the service you need and attach any required documents (like ID front and back)."
         out({"ok": True, "message": msg})
+
+    elif a.command == "location":
+        db = Database()
+        orders = db.customer_orders(a.phone, limit=1)
+        if not orders:
+            out({"ok": False, "message": "You have no active orders to attach this location to. Send a document to start an order!"})
+        
+        oid = orders[0]["id"]
+        db.update_location(oid, a.lat, a.lng)
+        out({"ok": True, "message": "📍 Location received! Our rider will use this exact spot for your delivery."})
 
     else:
         out({"ok": False, "message": f"Unknown command: {a.command}"})

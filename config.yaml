@@ -3,7 +3,7 @@
 # Edit this file, restart the bot, prices update everywhere.
 
 business:
-  name: "PrintHub Juja"
+  name: "inklessHQ Juja"
   phone: "0700000000"
   till: null                 # set once Safaricom approves your Till
   pochi: "0700000000"
@@ -17,12 +17,12 @@ business:
 printing:
   mono:
     tiers:
-      - {min_pages: 200, price: 3.50, label: "bulk 200+"}
-      - {min_pages: 50,  price: 4.00, label: "bulk 50+"}
+      - {min_pages: 200, price: 4.00, label: "bulk 200+"}
+      - {min_pages: 50,  price: 4.50, label: "bulk 50+"}
       - {min_pages: 1,   price: 5.00, label: "standard"}
   colour:
     tiers:
-      - {min_pages: 30, price: 9.00,  label: "bulk 30+"}
+      - {min_pages: 30, price: 9.50,  label: "bulk 30+"}
       - {min_pages: 1,  price: 10.00, label: "standard"}
   duplex:
     # Priced as a discount off the single-sided total, NOT a flat per-sheet

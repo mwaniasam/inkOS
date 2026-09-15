@@ -25,6 +25,7 @@ class OrderStatus(str, Enum):
     CONFIRMED = "confirmed"  # customer said yes
     PRINTING = "printing"
     READY = "ready"
+    OUT_FOR_DELIVERY = "out_for_delivery"
     DELIVERED = "delivered"
     PAID = "paid"
     CANCELLED = "cancelled"
@@ -122,6 +123,8 @@ class Order:
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     ready_at: Optional[str] = None
     delivered_at: Optional[str] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
 
     @property
     def net(self) -> float:

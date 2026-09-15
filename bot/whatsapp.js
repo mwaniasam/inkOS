@@ -31,6 +31,9 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const qrcode = require('qrcode-terminal');
+const express = require('express');
+const cors = require('cors');
+const bodyParser = require('body-parser');
 
 const ROOT = path.resolve(__dirname, '..');
 const INCOMING = path.join(ROOT, 'data', 'incoming');
@@ -93,6 +96,24 @@ async function start() {
       if (retry) setTimeout(start, 3000);
     } else if (connection === 'open') {
       console.log('Bot online. Ready for orders.');
+      
+      // Setup local API for outbound notifications
+      const app = express();
+      app.use(cors());
+      app.use(bodyParser.json());
+      
+      app.post('/api/send', async (req, res) => {
+        const { phone, text } = req.body;
+        if (!phone || !text) return res.status(400).json({ error: 'Missing phone or text' });
+        try {
+          await sock.sendMessage(`${phone}@s.whatsapp.net`, { text });
+          res.json({ ok: true });
+        } catch (e) {
+          res.status(500).json({ error: e.message });
+        }
+      });
+      
+      app.listen(3000, () => console.log('Outbound API listening on port 3000'));
     }
   });
 
@@ -125,8 +146,21 @@ async function handle(sock, msg, jid, phone, s) {
   const m = msg.message;
   const doc = m.documentMessage || m.documentWithCaptionMessage?.message?.documentMessage;
   const img = m.imageMessage;
+  const loc = m.locationMessage;
   const text = (m.conversation || m.extendedTextMessage?.text || doc?.caption || img?.caption || '')
     .trim();
+
+  // ---------------- location ----------------
+  if (loc) {
+    const result = await callPython([
+      'location', 
+      '--phone', phone, 
+      '--lat', String(loc.degreesLatitude), 
+      '--lng', String(loc.degreesLongitude)
+    ]);
+    await sock.sendMessage(jid, { text: result.message });
+    return;
+  }
 
   // ---------------- files ----------------
   if (doc || img) {

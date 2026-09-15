@@ -38,7 +38,9 @@ CREATE TABLE IF NOT EXISTS orders (
     payment_method  TEXT DEFAULT '',
     created_at      TEXT NOT NULL,
     ready_at        TEXT,
-    delivered_at    TEXT
+    delivered_at    TEXT,
+    lat             REAL,
+    lng             REAL
 );
 
 CREATE TABLE IF NOT EXISTS customers (
@@ -97,16 +99,20 @@ class Database:
             cur = c.execute(
                 """INSERT INTO orders
                    (customer_phone, customer_name, course, rep_referral, filename,
-                    pages, description, revenue, cost, status, payment_method, created_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    pages, description, revenue, cost, status, payment_method, created_at, lat, lng)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (order.customer_phone, order.customer_name, order.course,
                  order.rep_referral, order.filename, order.pages, order.description,
                  order.revenue, order.cost, order.status.value,
-                 order.payment_method, order.created_at),
+                 order.payment_method, order.created_at, order.lat, order.lng),
             )
             oid = cur.lastrowid
             self._touch_customer(c, order)
             return oid
+
+    def update_location(self, order_id: int, lat: float, lng: float) -> None:
+        with self.conn() as c:
+            c.execute("UPDATE orders SET lat = ?, lng = ? WHERE id = ?", (lat, lng, order_id))
 
     def _touch_customer(self, c: sqlite3.Connection, order: Order) -> None:
         now = datetime.now().isoformat()
@@ -155,7 +161,7 @@ class Database:
         with self.conn() as c:
             rows = c.execute(
                 """SELECT * FROM orders
-                   WHERE status IN ('confirmed','printing','ready')
+                   WHERE status IN ('confirmed','printing','ready','out_for_delivery')
                    ORDER BY created_at ASC"""
             ).fetchall()
             return [dict(r) for r in rows]
